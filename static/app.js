@@ -732,6 +732,7 @@ async function sendMessage(message, image = null, attachment = null) {
 // Stop the current response immediately.
 stop?.addEventListener("click", () => {
     if (activeAbortController) activeAbortController.abort();
+    if (document.getElementById("liveVoiceBtn")?.getAttribute("aria-pressed") === "true") document.getElementById("liveVoiceBtn").click();
 });
 
 // Form submit
@@ -802,6 +803,74 @@ async function regenerateLastResponse() {
 const micButton = document.getElementById("micBtn");
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (micButton) {
+    const liveVoiceButton = document.createElement("button");
+    liveVoiceButton.type = "button";
+    liveVoiceButton.id = "liveVoiceBtn";
+    liveVoiceButton.textContent = "Live";
+    liveVoiceButton.title = "Start a spoken conversation with OSAM AI";
+    liveVoiceButton.setAttribute("aria-pressed", "false");
+    liveVoiceButton.style.cssText = "height:38px;min-width:52px;padding:0 10px;margin-left:4px;border:1px solid rgba(150,120,255,.55);border-radius:12px;background:rgba(130,90,255,.14);color:#d8c9ff;font-size:12px;font-weight:700;cursor:pointer;";
+    micButton.insertAdjacentElement("afterend", liveVoiceButton);
+    let liveVoiceActive = false;
+    let liveVoiceBusy = false;
+    const setLiveVoiceUI = (active) => {
+        liveVoiceButton.textContent = active ? "Stop" : "Live";
+        liveVoiceButton.style.background = active ? "rgba(255,75,95,.18)" : "rgba(130,90,255,.14)";
+        liveVoiceButton.style.borderColor = active ? "rgba(255,100,120,.7)" : "rgba(150,120,255,.55)";
+        liveVoiceButton.style.color = active ? "#ffb6c0" : "#d8c9ff";
+        liveVoiceButton.setAttribute("aria-pressed", String(active));
+        liveVoiceButton.title = active ? "Stop live voice conversation" : "Start a spoken conversation with OSAM AI";
+    };
+    const stopLiveVoice = () => {
+        liveVoiceActive = false;
+        liveVoiceBusy = false;
+        setLiveVoiceUI(false);
+        try { recognition && recognition.stop(); } catch (_) {}
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+    const startLiveListening = () => {
+        if (!liveVoiceActive || liveVoiceBusy) return;
+        try {
+            const lang = localStorage.getItem("osam-setting-voice-language");
+            recognition.lang = lang === "en" ? "en-IN" : lang === "hi" ? "hi-IN" : "gu-IN";
+            recognition.start();
+        } catch (error) { console.warn("Live voice start:", error); }
+    };
+    const speakLiveReply = (reply) => {
+        if (!liveVoiceActive || !reply || !("speechSynthesis" in window)) {
+            liveVoiceBusy = false;
+            if (liveVoiceActive) setTimeout(startLiveListening, 350);
+            return;
+        }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(reply);
+        const lang = localStorage.getItem("osam-setting-voice-language");
+        utterance.lang = lang === "en" ? "en-IN" : lang === "hi" ? "hi-IN" : "gu-IN";
+        utterance.rate = 1;
+        utterance.onend = () => {
+            liveVoiceBusy = false;
+            if (liveVoiceActive) setTimeout(startLiveListening, 350);
+        };
+        utterance.onerror = () => {
+            liveVoiceBusy = false;
+            if (liveVoiceActive) setTimeout(startLiveListening, 700);
+        };
+        window.speechSynthesis.speak(utterance);
+    };
+    liveVoiceButton.addEventListener("click", () => {
+        if (liveVoiceActive) { stopLiveVoice(); return; }
+        if (!SpeechRecognition) {
+            alert("Live voice needs speech recognition. Please open OSAM AI in Google Chrome and allow microphone access.");
+            return;
+        }
+        if (!("speechSynthesis" in window)) {
+            alert("This browser does not support spoken AI replies. Please use Google Chrome.");
+            return;
+        }
+        liveVoiceActive = true;
+        setLiveVoiceUI(true);
+        startLiveListening();
+    });
     if (!SpeechRecognition) {
         micButton.title = "Voice input";
         micButton.addEventListener("click", () => {
@@ -815,11 +884,43 @@ if (micButton) {
         recognition.maxAlternatives = 1;
         let listening = false;
         recognition.onstart = () => { listening = true; micButton.textContent = "●"; micButton.title = "Listening..."; };
-        recognition.onend = () => { listening = false; micButton.textContent = "♩"; micButton.title = "Voice input"; };
-        recognition.onerror = () => { listening = false; micButton.textContent = "♩"; };
+        recognition.onend = () => {
+            listening = false;
+            micButton.textContent = "♩";
+            micButton.title = "Voice input";
+            if (liveVoiceActive && !liveVoiceBusy && !window.speechSynthesis?.speaking) setTimeout(startLiveListening, 350);
+        };
+        recognition.onerror = () => {
+            listening = false;
+            micButton.textContent = "♩";
+            if (liveVoiceActive) {
+                liveVoiceBusy = false;
+                setTimeout(startLiveListening, 900);
+            }
+        };
         recognition.onresult = event => {
             const spoken = event.results?.[0]?.[0]?.transcript || "";
-            if (input) { input.value = (input.value ? input.value + " " : "") + spoken; input.dispatchEvent(new Event("input")); input.focus(); }
+            if (!spoken || !input) return;
+            if (liveVoiceActive) {
+                liveVoiceBusy = true;
+                input.value = spoken;
+                input.dispatchEvent(new Event("input"));
+                sendMessage(spoken).then(() => {
+                    const latest = history[history.length - 1];
+                    if (latest?.role === "assistant") speakLiveReply(latest.content);
+                    else {
+                        liveVoiceBusy = false;
+                        if (liveVoiceActive) setTimeout(startLiveListening, 500);
+                    }
+                }).catch(() => {
+                    liveVoiceBusy = false;
+                    if (liveVoiceActive) setTimeout(startLiveListening, 900);
+                });
+                return;
+            }
+            input.value = (input.value ? input.value + " " : "") + spoken;
+            input.dispatchEvent(new Event("input"));
+            input.focus();
         };
         micButton.addEventListener("click", () => {
             if (listening) recognition.stop();
