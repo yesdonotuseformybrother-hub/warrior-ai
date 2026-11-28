@@ -813,6 +813,7 @@ if (micButton) {
     micButton.insertAdjacentElement("afterend", liveVoiceButton);
     let liveVoiceActive = false;
     let liveVoiceBusy = false;
+    let recognition = null;
     const setLiveVoiceUI = (active) => {
         liveVoiceButton.textContent = active ? "Stop" : "Live";
         liveVoiceButton.style.background = active ? "rgba(255,75,95,.18)" : "rgba(130,90,255,.14)";
@@ -878,7 +879,7 @@ if (micButton) {
             else alert("Voice input is not available in this browser. Please open OSAM AI in Chrome and allow microphone access.");
         });
     } else {
-        const recognition = new SpeechRecognition();
+        recognition = new SpeechRecognition();
         recognition.lang = "gu-IN";
         recognition.interimResults = false;
         recognition.maxAlternatives = 1;
