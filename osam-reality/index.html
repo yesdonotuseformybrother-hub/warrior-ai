@@ -59,12 +59,17 @@ async function setupModel(){
  status.textContent='AI મોડેલ ડાઉનલોડ થઈ રહ્યું છે…';
  const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
  const options={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.55,minHandPresenceConfidence:.5,minTrackingConfidence:.5};
+ let gpuTimer;
  try{
-  status.textContent='GPU પર AI મોડેલ તૈયાર થઈ રહ્યું છે…';
-  landmarker=await HandLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:'GPU'}});
+  status.textContent='GPU પર AI મોડેલ તૈયાર થઈ રહ્યું છે… (8 સેકન્ડ)';
+  const gpuSetup=HandLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:'GPU'}});
+  const gpuTimeout=new Promise((_,reject)=>{gpuTimer=setTimeout(()=>reject(new Error('GPU setup timeout')),8000);});
+  landmarker=await Promise.race([gpuSetup,gpuTimeout]);
  }catch(gpuError){
-  status.textContent='CPU પર AI મોડેલ તૈયાર થઈ રહ્યું છે…';
+  status.textContent='GPU ધીમું છે; CPU પર AI મોડેલ તૈયાર થઈ રહ્યું છે…';
   landmarker=await HandLandmarker.createFromOptions(vision,options);
+ }finally{
+  clearTimeout(gpuTimer);
  }
  return landmarker;
 }
