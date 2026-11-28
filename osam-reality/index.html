@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080b16">
 <title>OSAM REALITY — Touchless Gesture Control</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
 <link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{color-scheme:dark;--bg:#080b16;--panel:#111a2d;--line:#263653;--cyan:#45e5ff;--muted:#a8b5ce}
@@ -92,10 +94,11 @@ function loop(){
 }
 async function begin(){
  try{
-  start.disabled=true;status.textContent='Camera permission માંગવામાં આવી રહી છે…';
+  start.disabled=true;status.textContent='કેમેરો અને AI એકસાથે તૈયાર થઈ રહ્યાં છે…';
+  const modelPromise=setupModel();
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}},audio:false});
   video.srcObject=stream;await video.play();video.style.display='block';placeholder.style.display='none';
-  await setupModel();
+  await modelPromise;
   status.textContent='કેમેરો ચાલુ • હાથ બતાવો';stop.disabled=false;flip.disabled=false;loop();
  }catch(e){
   console.error('OSAM REALITY startup error:',e);
