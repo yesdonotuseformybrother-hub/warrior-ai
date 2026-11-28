@@ -94,7 +94,8 @@ function end(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=
 start.addEventListener('click',begin);document.querySelector('#heroStart').addEventListener('click',()=>{document.querySelector('#studio').scrollIntoView({behavior:'smooth'});begin()});
 stop.addEventListener('click',end);
 flip.addEventListener('click',async()=>{if(!stream)return;end();facing=facing==='user'?'environment':'user';await begin()});
-window.addEventListener('pagehide',end);\nif('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+window.addEventListener('pagehide',end);
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!navigator.mediaDevices?.getUserMedia){status.textContent='આ બ્રાઉઝરમાં camera API ઉપલબ્ધ નથી. HTTPS પર ખોલો.';start.disabled=true}
 </script>
 </body></html>
